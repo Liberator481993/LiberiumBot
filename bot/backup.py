@@ -15,8 +15,9 @@ def create_backup(source: Path, destination_dir: Path, keep: int = 14) -> Path:
 
     destination_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    destination = destination_dir / f"liberium-{stamp}.sqlite3"
+    destination = destination_dir / f"liberium-{stamp}-{datetime.now(timezone.utc).microsecond:06d}.sqlite3"
 
+    previous_umask = os.umask(0o077)
     try:
         with sqlite3.connect(source, timeout=30) as src:
             with sqlite3.connect(destination, timeout=30) as dst:
@@ -36,6 +37,8 @@ def create_backup(source: Path, destination_dir: Path, keep: int = 14) -> Path:
     except Exception:
         destination.unlink(missing_ok=True)
         raise
+    finally:
+        os.umask(previous_umask)
 
 
 def main() -> int:

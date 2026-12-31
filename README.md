@@ -10,7 +10,7 @@ Production Telegram bot for the Liberium ecosystem. The bot is a standalone Pyth
 - Installation, launch and troubleshooting guides.
 - SQLite storage for users and published materials.
 - Telegram admin panel: add/update/delete catalog entries, publish channel posts, send broadcasts and view statistics.
-- Admin access controlled by numeric Telegram user IDs in \`ADMIN_IDS\`.
+- Admin access controlled by numeric Telegram user IDs in `ADMIN_IDS`.
 - Startup verification of the Telegram token, required channel and administrator rights.
 - Health heartbeat, SQLite integrity check, persistent data volume and verified database backups.
 - Docker deployment with automatic restart after host or process restart.
@@ -29,37 +29,39 @@ The catalog is content-managed: the owner publishes actual files, links, version
 
 1. Clone the repository onto the VPS:
 
-   \`\`\`bash
+   ```bash
    git clone https://github.com/Liberator481993/LiberiumBot.git
    cd LiberiumBot
-   \`\`\`
+   ```
 
 2. Create the production environment file:
 
-   \`\`\`bash
+   ```bash
    cp .env.example .env
    nano .env
-   \`\`\`
+   ```
 
-3. Set at least \`BOT_TOKEN\` and \`ADMIN_IDS\`. Keep \`CHANNEL_ID\` and \`CHANNEL_URL\` pointed at the channel where the bot must check membership. Do not put the token into source code, GitHub commits, screenshots or chat messages.
+3. Set at least `BOT_TOKEN` and `ADMIN_IDS`. Keep `CHANNEL_ID` and `CHANNEL_URL` pointed at the channel where the bot must check membership. Do not put the token into source code, GitHub commits, screenshots or chat messages.
 
-4. Start the persistent service:
+4. Prepare writable persistent folders for the non-root container user, then start the service:
 
-   \`\`\`bash
+   ```bash
+   sudo mkdir -p data backups
+   sudo chown -R 10001:10001 data backups
    docker compose up -d --build
    docker compose ps
    docker compose logs -f --tail=100 liberium-bot
-   \`\`\`
+   ```
 
-The service uses \`restart: unless-stopped\`. The SQLite database is stored in \`./data\` on the VPS, not inside the disposable container. Backups are stored in \`./backups\`. Rebuilding or replacing the container does not erase either directory.
+The service uses `restart: unless-stopped`. The SQLite database is stored in `./data` on the VPS, not inside the disposable container. Backups are stored in `./backups`. Rebuilding or replacing the container does not erase either directory.
 
 On startup the bot validates its token, verifies that it can access the required channel and confirms that it is an administrator there. If a required setting or permission is missing, the process exits with a clear error instead of silently running a bot whose subscription gate cannot work.
 
 ## Configure the bot in Telegram
 
-Open the bot and send \`/start\`. Select Russian or English, then subscribe to the required channel and tap “Check subscription”.
+Open the bot and send `/start`. Select Russian or English, then subscribe to the required channel and tap “Check subscription”.
 
-The owner opens \`/admin\`:
+The owner opens `/admin`:
 
 - **Manage content:** publish or update a catalog item with both language titles/descriptions, version, URL, optional document and optional image.
 - **Create channel post:** prepare a text or image post, choose a button label/style, preview it and confirm publication.
@@ -74,19 +76,19 @@ The repository includes a VPS deployment workflow. Configure these GitHub reposi
 
 | Secret | Value |
 |---|---|
-| \`DEPLOY_HOST\` | VPS hostname or IP |
-| \`DEPLOY_USER\` | SSH deployment user |
-| \`DEPLOY_PORT\` | SSH port; optional, defaults to 22 |
-| \`DEPLOY_PATH\` | Absolute path of the cloned LiberiumBot repository |
-| \`DEPLOY_SSH_KEY\` | Private SSH key for the deployment user |
-| \`DEPLOY_KNOWN_HOSTS\` | Pinned SSH host-key line for the VPS |
+| `DEPLOY_HOST` | VPS hostname or IP |
+| `DEPLOY_USER` | SSH deployment user |
+| `DEPLOY_PORT` | SSH port; optional, defaults to 22 |
+| `DEPLOY_PATH` | Absolute path of the cloned LiberiumBot repository |
+| `DEPLOY_SSH_KEY` | Private SSH key for the deployment user |
+| `DEPLOY_KNOWN_HOSTS` | Pinned SSH host-key line for the VPS |
 
-The deployment user must be able to run Docker Compose. Clone the repository and create the server-side \`.env\` file before enabling automatic deployment. The bot token stays on the VPS and is not sent to GitHub Actions.
+The deployment user must be able to run Docker Compose. Clone the repository and create the server-side `.env` file before enabling automatic deployment. The bot token stays on the VPS and is not sent to GitHub Actions.
 
-After these secrets are configured, each code push to \`main\` triggers:
+After these secrets are configured, each code push to `main` triggers:
 
 1. SSH to the configured VPS using the pinned host key.
-2. Fast-forward the repository to \`origin/main\`.
+2. Fast-forward the repository to `origin/main`.
 3. Rebuild and restart the persistent Docker service.
 4. Display the Compose service status.
 
@@ -96,25 +98,25 @@ When the secrets are absent, the workflow explicitly skips deployment; it does n
 
 Create and verify a backup manually:
 
-\`\`\`bash
+```bash
 docker compose exec -T liberium-bot python -m bot.backup
-\`\`\`
+```
 
 The backup tool uses SQLite's online backup API, verifies the resulting database, and keeps the newest 14 backups by default. To run it every day at 04:00 server time, add a cron entry (replace the path with the actual clone directory):
 
-\`\`\`cron
+```cron
 0 4 * * * cd /opt/LiberiumBot && docker compose exec -T liberium-bot python -m bot.backup >> /var/log/liberium-bot-backup.log 2>&1
-\`\`\`
+```
 
 Keep a second copy outside the VPS for disaster recovery. A backup stored only on the same disk does not protect against disk loss.
 
 ## Operations
 
-- Status: \`docker compose ps\`
-- Live logs: \`docker compose logs -f --tail=100 liberium-bot\`
-- Restart: \`docker compose restart liberium-bot\`
-- Update manually: \`git pull --ff-only origin main && docker compose up -d --build\`
-- Stop: \`docker compose down\` (data and backups remain in their host directories)
+- Status: `docker compose ps`
+- Live logs: `docker compose logs -f --tail=100 liberium-bot`
+- Restart: `docker compose restart liberium-bot`
+- Update manually: `git pull --ff-only origin main && docker compose up -d --build`
+- Stop: `docker compose down` (data and backups remain in their host directories)
 
 Do not run two polling instances with the same bot token. The production Compose service is the single active polling instance.
 

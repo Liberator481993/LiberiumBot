@@ -13,8 +13,10 @@ def _now() -> str:
 
 async def init_db(database_path: Path) -> None:
     database_path.parent.mkdir(parents=True, exist_ok=True)
-    async with aiosqlite.connect(database_path) as db:
+    async with aiosqlite.connect(database_path, timeout=15) as db:
         await db.execute("PRAGMA journal_mode=WAL")
+        await db.execute("PRAGMA synchronous=NORMAL")
+        await db.execute("PRAGMA busy_timeout=15000")
         await db.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -63,7 +65,7 @@ async def touch_user(
     first_name: str | None,
 ) -> None:
     now = _now()
-    async with aiosqlite.connect(database_path) as db:
+    async with aiosqlite.connect(database_path, timeout=15) as db:
         await db.execute(
             """
             INSERT INTO users (
@@ -81,7 +83,7 @@ async def touch_user(
 
 
 async def get_user(database_path: Path, user_id: int) -> dict[str, Any] | None:
-    async with aiosqlite.connect(database_path) as db:
+    async with aiosqlite.connect(database_path, timeout=15) as db:
         db.row_factory = aiosqlite.Row
         cursor = await db.execute(
             "SELECT * FROM users WHERE user_id = ?", (user_id,)
@@ -91,7 +93,7 @@ async def get_user(database_path: Path, user_id: int) -> dict[str, Any] | None:
 
 
 async def set_language(database_path: Path, user_id: int, language: str) -> None:
-    async with aiosqlite.connect(database_path) as db:
+    async with aiosqlite.connect(database_path, timeout=15) as db:
         await db.execute(
             "UPDATE users SET language = ?, last_seen_at = ? WHERE user_id = ?",
             (language, _now(), user_id),
@@ -102,7 +104,7 @@ async def set_language(database_path: Path, user_id: int, language: str) -> None
 async def get_content(
     database_path: Path, category: str, slug: str
 ) -> dict[str, Any] | None:
-    async with aiosqlite.connect(database_path) as db:
+    async with aiosqlite.connect(database_path, timeout=15) as db:
         db.row_factory = aiosqlite.Row
         cursor = await db.execute(
             """
@@ -130,7 +132,7 @@ async def upsert_content(
     file_name: str,
     image_file_id: str = "",
 ) -> None:
-    async with aiosqlite.connect(database_path) as db:
+    async with aiosqlite.connect(database_path, timeout=15) as db:
         await db.execute(
             """
             INSERT INTO content_items (
@@ -161,7 +163,7 @@ async def upsert_content(
 async def delete_content(
     database_path: Path, category: str, slug: str
 ) -> None:
-    async with aiosqlite.connect(database_path) as db:
+    async with aiosqlite.connect(database_path, timeout=15) as db:
         await db.execute(
             "DELETE FROM content_items WHERE category = ? AND slug = ?",
             (category, slug),
@@ -170,14 +172,14 @@ async def delete_content(
 
 
 async def list_user_ids(database_path: Path) -> list[int]:
-    async with aiosqlite.connect(database_path) as db:
+    async with aiosqlite.connect(database_path, timeout=15) as db:
         cursor = await db.execute("SELECT user_id FROM users ORDER BY user_id")
         rows = await cursor.fetchall()
         return [int(row[0]) for row in rows]
 
 
 async def get_stats(database_path: Path) -> dict[str, int]:
-    async with aiosqlite.connect(database_path) as db:
+    async with aiosqlite.connect(database_path, timeout=15) as db:
         users_cursor = await db.execute("SELECT COUNT(*) FROM users")
         content_cursor = await db.execute("SELECT COUNT(*) FROM content_items")
         users = await users_cursor.fetchone()
@@ -186,3 +188,13 @@ async def get_stats(database_path: Path) -> dict[str, int]:
             "users": int(users[0] if users else 0),
             "content": int(content[0] if content else 0),
         }
+
+
+async def check_database(database_path: Path) -> None:
+    """Fail startup when SQLite cannot be read or reports damaged pages."""
+    async with aiosqlite.connect(database_path, timeout=15) as db:
+        cursor = await db.execute("PRAGMA quick_check")
+        row = await cursor.fetchone()
+        result = str(row[0]) if row else "no result"
+        if result.lower() != "ok":
+            raise RuntimeError(f"SQLite integrity check failed: {result}")

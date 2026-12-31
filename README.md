@@ -48,6 +48,7 @@ The catalog is content-managed: the owner publishes actual files, links, version
    ```bash
    sudo mkdir -p data backups
    sudo chown -R 10001:10001 data backups
+   sudo chmod 700 data backups
    docker compose up -d --build
    docker compose ps
    docker compose logs -f --tail=100 liberium-bot

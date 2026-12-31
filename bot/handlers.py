@@ -330,7 +330,7 @@ async def _send_text_file_as_code(message: Message, bot: Bot, file_id: str) -> b
         if len(script) <= max_chunk:
             chunk, script = script, ""
         else:
-            split_at = script.rfind("\\n", 0, max_chunk)
+            split_at = script.rfind("\n", 0, max_chunk)
             if split_at <= 0:
                 split_at = max_chunk
             else:

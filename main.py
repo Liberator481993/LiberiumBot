@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 from contextlib import suppress
 
@@ -84,6 +85,7 @@ async def main() -> None:
         level=getattr(logging, settings.log_level),
         format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     )
+    os.umask(0o077)
     await init_db(settings.database_path)
     await check_database(settings.database_path)
 
